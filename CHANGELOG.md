@@ -1,5 +1,10 @@
 # Historial de versiones
 
+## 2.5.1 — Abrir y actualizar sin tropiezos
+- Ya no pueden quedar dos copias de EC-Voice abiertas al mismo tiempo en Windows: si ya hay una, al abrirla de nuevo solo se muestra su ventana. Antes la segunda abría el mismo puerto y las dos se repartían la ventana.
+- Al actualizar, el instalador espera a que EC-Voice termine de cerrarse antes de copiar los archivos nuevos. Si estaba usando la tarjeta de video tardaba unos segundos, la actualización no se completaba y no se volvía a abrir sola.
+- El registro ya no se llena de avisos cuando la ventana corta una petición (por ejemplo, al cerrarla o recargarla).
+
 ## 2.5.0 — Sincronía medida de verdad
 - **EC-Voice mide cuánto tarda tu voz** (con IA o sin ella) mientras hablas o cantas, comparando el volumen de tu voz al entrar y al salir, y atrasa la música exactamente eso. Antes lo calculaba y se quedaba corto: en tu diagnóstico la voz de IA tardaba 515 ms y EC-Voice creía 452.
 - Con el micrófono limpio (AUX SEND) también suma lo que tarda en llegarte la música a la consola y en entrar tu voz (lo último medido con «Mi consola ya regresa la música», o ~40 ms).

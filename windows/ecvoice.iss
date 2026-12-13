@@ -13,6 +13,8 @@
 #endif
 
 [Setup]
+; Registro del instalador en %TEMP% (Setup Log …txt), para revisar si una actualización no termina
+SetupLogging=yes
 AppId={{6A9E2F31-4C8B-4D7E-9B21-EC70C1CE0001}
 AppName=EC-Voice
 AppVersion={#AppVersion}
@@ -71,10 +73,20 @@ begin
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
-var R: Integer;
+var R, I: Integer;
 begin
   if CurStep = ssInstall then
     Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM ecvoice.exe /T /F', '', SW_HIDE, ewWaitUntilTerminated, R);
+    { Esperar a que de verdad se cierre (si estaba usando la tarjeta de video tarda unos segundos);
+      si no, sus archivos siguen ocupados, la actualización no se completa y la app no se vuelve a abrir. }
+    for I := 1 to 60 do
+    begin
+      Exec(ExpandConstant('{cmd}'), '/C tasklist /FI "IMAGENAME eq ecvoice.exe" /NH | find /I "ecvoice.exe" >NUL', '', SW_HIDE, ewWaitUntilTerminated, R);
+      if R <> 0 then Break;
+      if I mod 10 = 0 then
+        Exec(ExpandConstant('{sys}\taskkill.exe'), '/IM ecvoice.exe /T /F', '', SW_HIDE, ewWaitUntilTerminated, R);
+      Sleep(500);
+    end;
   if (CurStep = ssPostInstall) and WizardIsTaskSelected('vbcable') then
   begin
     { El instalador de VB-CABLE necesita administrador: Windows pide permiso y luego confirma el controlador. }

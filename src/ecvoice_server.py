@@ -34,7 +34,7 @@ from ecvoice_learn import LearnJob
 from ecvoice_tryout import TryOut
 from ecvoice_update import Updater
 
-APP_VERSION = "2.5.0"
+APP_VERSION = "2.5.1"
 
 try:  # lo genera windows/build.ps1
     from ecvoice_build import BUILD_DATE  # type: ignore[import-not-found]
@@ -1236,6 +1236,45 @@ def _idle_watch(server: ThreadingHTTPServer) -> None:
             return
 
 
+class AppServer(ThreadingHTTPServer):
+    """En Windows, SO_REUSEADDR (lo que activa ThreadingHTTPServer) deja que OTRA copia de la app abra el mismo
+    puerto mientras la primera sigue viva, y quedaban dos a la vez. Sin él, el segundo no puede abrirlo."""
+    allow_reuse_address = os.name != "nt"
+
+    def handle_error(self, request, client_address) -> None:
+        if isinstance(sys.exc_info()[1], (ConnectionAbortedError, ConnectionResetError, BrokenPipeError)):
+            return  # la ventana cortó una petición (cerró, recargó o adelantó un audio): no es un error
+        super().handle_error(request, client_address)
+
+
+def _port_answers(port: int) -> bool:
+    """¿Hay una copia viva de la app en ese puerto? (cualquier respuesta HTTP cuenta)."""
+    import urllib.error
+    import urllib.request
+
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{port}/", timeout=3):  # noqa: S310
+            return True
+    except urllib.error.HTTPError:
+        return True
+    except OSError:
+        return False
+
+
+def _open_server(port: int, handler):
+    """Abre el puerto. Si está ocupado y nadie contesta (una copia que se está cerrando), reintenta unos segundos."""
+    import time as _time
+
+    for attempt in range(20):
+        try:
+            return AppServer(("127.0.0.1", port), handler)
+        except OSError:
+            if attempt == 0 and _port_answers(port):
+                return None  # ya está abierta: solo mostrar su ventana
+            _time.sleep(0.5)
+    return None
+
+
 def main() -> int:
     parser = argparse.ArgumentParser(description=f"EC-Voice {APP_VERSION}")
     parser.add_argument("--port", type=int)
@@ -1247,9 +1286,8 @@ def main() -> int:
     port = args.port or int(CONFIG.get("port") or DEFAULT_PORT)
     url = f"http://127.0.0.1:{port}/"
     handler = type("EcVoiceHandler", (Handler,), {"port": port})
-    try:
-        server = ThreadingHTTPServer(("127.0.0.1", port), handler)
-    except OSError:
+    server = _open_server(port, handler)
+    if server is None:
         if not args.no_browser:
             open_app_window(url)
         return 0
